@@ -1,0 +1,46 @@
+# Parameter deteksi + planner. Nilai default sudah disesuaikan dengan robot_sim (kamera di sedan_bot).
+detector:
+  ros__parameters:
+    use_sim_time: true
+    image_topic: /camera/image_raw
+    world_frame: map
+    camera_frame: camera_link
+    hfov_deg: 103.1            # horizontal_fov 1.8 rad di URDF (dipakai kalau /camera/camera_info belum masuk)
+    box_height: 0.5            # tinggi kotak (course.BOX_SIZE z)
+    max_range: 4.5             # abaikan pengamatan lebih jauh dari ini (estimasi makin kasar)
+    min_range: 0.7
+    confirm_n: 3               # objek baru dianggap sah setelah terlihat 3x
+    assoc_dist: 0.5
+    # Rentang HSV [Hlo,Slo,Vlo,Hhi,Shi,Vhi] (OpenCV H 0-179). Hapus tanda # untuk menimpa bawaan di detect_core.py:
+    # hsv_green: [46, 100, 30, 63, 255, 255]     # bola hijau
+    # hsv_gbox:  [64, 90, 30, 82, 255, 255]      # kotak hijau
+    # hsv_red:   [0, 150, 35, 6, 255, 255, 174, 150, 35, 179, 255, 255]
+    # hsv_blue:  [108, 150, 35, 118, 255, 255]
+planner:
+  ros__parameters:
+    use_sim_time: true
+    world_frame: map
+    base_frame: base_footprint
+    speed: 0.5
+    start_delay: 3.0
+    goal_spacing: 2.0
+    robot_radius: 0.5          # jarak aman titik robot ke tepi bola; koridor bola cuma 1.5 m bersih
+    safe_distance: 1.5
+    use_course_prior: false    # true = planner langsung tahu semua bola/kotak (tanpa kamera) - untuk pembanding
+    use_scan_safety: false     # true = berhenti kalau LiDAR melihat sesuatu < scan_stop_distance di depan
+    scan_stop_distance: 0.75
+box_photographer:
+  ros__parameters:
+    use_sim_time: true
+    image_topic: /box_camera/image_raw        # KAMERA 2 (khusus foto kotak); kamera 1 /camera/image_raw dipakai detektor + planner
+    info_topic: /box_camera/camera_info
+    hfov_deg: 103.1            # horizontal_fov 1.8 rad kamera 2 di URDF (dipakai kalau camera_info belum masuk)
+    box_height: 0.5
+    save_dir: ~/nurulnadia_uts/box_photos   # foto masuk ke <save_dir>/blue dan <save_dir>/green
+    photo_period: 0.5          # detik antar foto selama kotak masih terlihat (real time)
+    start_frames: 2            # kotak harus terlihat berturut-turut sekian frame sebelum mulai memotret
+    lost_timeout: 1.0          # kotak hilang selama ini -> sesi selesai (muncul lagi = sesi baru)
+    max_photos: 40             # batas foto per sesi per warna
+    photo_min_range: 0.6       # hanya foto kotak yang jaraknya di rentang ini (m)
+    photo_max_range: 4.0
+    allow_border: false        # false = kotak harus utuh di dalam frame
