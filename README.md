@@ -1,189 +1,184 @@
-# Cloud-Integrated Differential Drive Robot
+# Project 1: Simulasi Robot dengan Deteksi Kamera dan Path Planning A*
 
-## About
+Simulasi robot beroda diferensial di **Gazebo Sim** dan **RViz** (ROS 2 Jazzy). Robot berjalan otomatis mengelilingi arena segi-delapan 36 x 24 m, mendeteksi bola dan kotak berwarna lewat kamera, mencari jalur aman dengan algoritma **A\***, lalu memotret kotak biru dan hijau secara otomatis.
 
-This package provides a heavily upgraded differential drive robot model designed for use in Gazebo Harmonic simulation with ROS 2 Jazzy Jalisco. 
+**Penulis:** Nurul Nadia (GitHub: [Nurul-23](https://github.com/Nurul-23))
+**Paket ROS 2:** `nurulnadia_uts`
 
-It features built-in VPS reverse-tunneling capabilities, real-time telemetry/FPS tracking, and an interactive Web Dashboard allowing you to monitor and control the robot remotely over the public internet directly from your browser.
+---
 
-## Requirements
+## Fitur
 
-To run this package, you'll need the following:
+- **Deteksi objek:** bola merah, hijau, biru dan kotak biru, hijau dikenali dari warna (HSV) dan bentuk memakai OpenCV. Posisinya di peta diperkirakan dari tinggi bounding box.
+- **Path planning:** objek yang terdeteksi menjadi rintangan pada grid. A\* memilih jalur dengan biaya yang naik di dekat rintangan, sehingga jalur lewat di tengah sela-sela bola.
+- **Kendali gerak:** jalur diikuti dengan pure pursuit melalui topik `/cmd_vel`.
+- **Foto kotak otomatis:** kamera kedua memotret kotak biru dan hijau saat terlihat (satu foto tiap 0,5 detik).
+- **Monitor sensor:** posisi sebenarnya, odometri roda beserta galatnya, IMU, dan encoder, tampil di terminal dan bisa disimpan ke CSV.
+- **Visualisasi RViz:** jalur A\* berpanah, jejak odometri berpanah, peta biaya rintangan, citra kamera dengan hasil deteksi, dan foto kotak terakhir.
 
-- [Linux Ubuntu 24.04](https://ubuntu.com/blog/tag/ubuntu-24-04-lts)
-- [ROS2 Jazzy Jalisco](https://docs.ros.org/en/rolling/Releases/Release-Jazzy-Jalisco.html)
-- [Gazebo Harmonic](https://gazebosim.org/docs/harmonic/getstarted/) 
+## Teknologi
 
+| Komponen | Keterangan |
+|---|---|
+| Middleware | ROS 2 Jazzy |
+| Simulator | Gazebo Sim (`ros_gz_sim`, `ros_gz_bridge`) |
+| Visualisasi | RViz2 |
+| Bahasa dan pustaka | Python 3, OpenCV, NumPy |
+| Build tool | colcon |
 
-#### Install Required ROS 2 Packages
+## Arena dan Robot
 
-Make sure to install the following ROS 2 Jazzy Jalisco packages:
+- **Arena:** segi-delapan 36 x 24 m (sudut dipotong 4 m), lantai putih bergaris grid tiap 2 m, lintasan coklat pasir selebar 4 m dengan marka kuning putus-putus.
+- **Objek:** 10 pasang bola (hijau di luar loop, merah di dalam loop), 3 bola biru di dekat gubuk, serta satu kotak biru dan satu kotak hijau di pojok kiri-bawah.
+- **Gubuk start:** berdinding tiga sisi dengan atap datar, robot keluar menghadap ke atas.
+- **Robot:** badan kotak pink dengan 4 roda, penggerak diferensial (jarak roda 0,5 m, jari-jari roda 0,1 m).
 
-```bash
-sudo apt install -y                         \
-    ros-jazzy-ros-gz                        \
-    ros-jazzy-ros-gz-bridge                 \
-    ros-jazzy-joint-state-publisher         \
-    ros-jazzy-xacro                         \
-    ros-jazzy-teleop-twist-keyboard         \
-    ros-jazzy-teleop-twist-joy              \
-    ros-jazzy-rosbridge-server              \
-    ros-jazzy-web-video-server
+| Sensor | Spesifikasi |
+|---|---|
+| LiDAR | 360 sampel, jangkauan 0,15 sampai 12 m, 10 Hz |
+| Kamera 1 (hidung) | 640 x 480, 15 Hz, untuk deteksi dan navigasi |
+| Kamera 2 (atap depan) | 800 x 600, 10 Hz, khusus foto kotak |
+| IMU | 100 Hz |
+
+## Cara Kerja Singkat
+
+```
+Kamera 1 -> detector -> /detect/objects -> planner (grid + A*) -> pure pursuit -> /cmd_vel -> robot
+Kamera 2 -> box_photographer -> foto kotak biru dan hijau
+/odom, IMU, encoder -> monitor (terminal + CSV)
 ```
 
-## Usage
+1. `detector` mengubah citra ke HSV, mengambil kontur, mengklasifikasi bola atau kotak, lalu memperkirakan posisinya di peta.
+2. `planner` menggambar objek sebagai rintangan di grid, menghitung jarak ke rintangan, lalu mencari jalur dengan A\*.
+3. Jalur dihaluskan dan diikuti dengan pure pursuit (kecepatan 0,5 m/s, lookahead 0,9 m).
+4. `box_photographer` memotret kotak biru atau hijau selama terlihat.
 
-### Clone the Repository
+Planner hanya mengetahui objek yang **sudah dilihat kamera**, bukan seluruh isi peta.
 
-Clone this repository into your ``workspace/src`` folder. If you don't have a workspace set up, you can learn more about creating one in the [ROS 2 workspace tutorial](https://docs.ros.org/en/jazzy/Tutorials/Beginner-Client-Libraries/Creating-A-Workspace/Creating-A-Workspace.html).
+## Cara Menjalankan
 
+**Prasyarat:** Ubuntu dengan ROS 2 Jazzy.
 
 ```bash
-cd <path_to_your_workspace>/src
-git clone git@github.com:lucasmazz/gazebo_cloud_diff_drive_robot.git
-cd ..
+sudo apt install ros-jazzy-ros-gz ros-jazzy-rviz2 python3-opencv python3-numpy
 ```
 
-### Build the Package
-
-Source the ROS 2 environment and build the package:
+**1. Ambil dan build proyek**
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-colcon build
-```
-
-### Launch the Robot
-
-After building the package, launch the ```robot.launch.py``` file from the ```gazebo_cloud_diff_drive_robot``` package:
-
-```bash
+git clone https://github.com/Nurul-23/PROJECT-1---SIMULASI-GAZEBO-DAN-RVIZ-.git
+cd PROJECT-1---SIMULASI-GAZEBO-DAN-RVIZ-
+colcon build --packages-select nurulnadia_uts --symlink-install
 source install/setup.bash
-ros2 launch gazebo_cloud_diff_drive_robot robot.launch.py
 ```
 
-To launch the robot in a specified world with a custom initial pose, run the `robot.launch.py` file and specify the world path and robot pose arguments.
-
-
-- **world**: Path to the world file 
-- **x**: Initial x-coordinate of the robot
-- **y**: Initial y-coordinate of the robot
-- **z**: Initial z-coordinate of the robot
-- **R**: Initial roll orientation
-- **P**: Initial pitch orientation
-- **Y**: Initial yaw orientation
-
-In the following example, the robot starts at position (x, y, z) = (1.0, 2.0, 0.5) with a yaw of 1.57 radians in the specified world:
+**2. Jalankan simulasi** (terminal 1)
 
 ```bash
-ros2 launch gazebo_cloud_diff_drive_robot robot.launch.py world:=empty.sdf x:=1.0 y:=2.0 z:=0.5 R:=0.0 P:=0.0 Y:=1.57
+ros2 launch nurulnadia_uts sim.launch.py
 ```
 
-**Testing with Obstacles**: A custom world with colorful geometric obstacles is included for testing the camera and LiDAR sensors. You can launch it using:
-```bash
-ros2 launch gazebo_cloud_diff_drive_robot robot.launch.py world:=src/gazebo_cloud_diff_drive_robot/worlds/obstacles.sdf
-```
-
-### Control the Robot
-
-#### Using a Joystick
-
-In a new terminal, source the environment and launch the ```teleop-launch.py``` file from the ```teleop_twist_joy``` package. Adjust the joy_config parameter to match your joystick controller (e.g., xbox).
+**3. Jalankan monitor sensor** (terminal 2)
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-ros2 launch teleop_twist_joy teleop-launch.py joy_config:='xbox'
+source ~/PROJECT-1---SIMULASI-GAZEBO-DAN-RVIZ-/install/setup.bash
+ros2 run nurulnadia_uts monitor --ros-args -p use_sim_time:=true
 ```
 
-#### Using a Keyboard
+Sesuaikan `~/PROJECT-1---SIMULASI-GAZEBO-DAN-RVIZ-` dengan lokasi folder hasil clone. Jangan menjalankan dua simulasi Gazebo sekaligus.
 
-If you don't have a joystick, you can control the robot using the ```teleop_twist_keyboard``` package. Run the following command:
+**Opsi launch**
 
 ```bash
-source /opt/ros/jazzy/setup.bash
-ros2 run teleop_twist_keyboard teleop_twist_keyboard
+ros2 launch nurulnadia_uts sim.launch.py rviz:=false      # tanpa RViz
+ros2 launch nurulnadia_uts sim.launch.py drive:=none      # robot diam
+ros2 launch nurulnadia_uts sim.launch.py photo:=false     # tanpa foto kotak
 ```
 
-### Web Dashboard (Local Use)
-This package includes a standalone web dashboard (`web/dashboard.html`) to view the camera feed, track the robot's trajectory, and control it via an intuitive UI. 
+**Tes tanpa ROS** (semua tes harus lolos):
 
-To use it locally:
-1. Ensure the required ROS 2 Web servers are running:
 ```bash
-ros2 run rosbridge_server rosbridge_websocket &
-ros2 run web_video_server web_video_server &
+python3 src/nurulnadia_uts/test/test_all.py
+python3 src/nurulnadia_uts/test/test_photo.py
 ```
-2. Simply double-click `web/dashboard.html` to open it in your web browser. It is preconfigured to connect to `ws://localhost:9090`.
 
-### Local Development Tools
-If you want to view the robot's camera feed directly on your local machine without setting up the remote dashboard or web servers, you can use the included viewer script:
+## Hasil
+
+### 1. Arena di Gazebo Sim
+
+![Arena di Gazebo Sim](docs/images/gambar1_gazebo.png)
+
+Dunia simulasi dimuat dari `arena.sdf`: lantai putih bergrid, lintasan coklat pasir, pasangan bola merah dan hijau, kotak biru dan hijau, serta gubuk start beratap datar. Tampilan kamera Gazebo diputar sekitar 90 derajat dibanding RViz, sehingga gubuk tampak di kanan-atas.
+
+### 2. Kondisi awal dan deteksi objek di RViz
+
+![Kondisi awal di RViz](docs/images/gambar2_rviz_awal.png)
+
+Robot baru keluar dari gubuk. Panel *Kamera + deteksi* menampilkan bola merah dan hijau yang sudah dikenali. Hanya bola di sisi kanan yang sudah berlabel karena baru itu yang dilihat kamera. Panel foto kotak masih kosong (*No Image*) karena kotak belum terlihat.
+
+### 3. Path planning dan pergerakan robot
+
+![Jalur A* dan jejak odometri](docs/images/gambar3_rviz_jalan.png)
+
+Robot sudah menempuh sisi kanan dan atas. Jejak odometri (magenta) halus dan mengikuti tengah jalan di antara pasangan bola. Di depan robot, jalur A\* (garis cyan dengan panah oranye) mengarah ke sela antara kotak biru dan hijau. Foto kotak biru sudah tampil.
+
+### 4. Foto kotak biru dan hijau
+
+![Foto kotak biru dan hijau](docs/images/gambar4_rviz_foto.png)
+
+Setelah robot mendekati kotak, foto kotak biru diperbarui dan foto kotak hijau muncul. Sesi pemotretan tiap warna berjalan terpisah, sehingga foto hijau baru muncul saat kotak hijau terlihat.
+
+## Struktur Proyek
+
+```
+PROJECT-1---SIMULASI-GAZEBO-DAN-RVIZ-/
+├── README.md
+├── docs/
+│   ├── laporan.pdf
+│   └── images/
+└── src/nurulnadia_uts/
+    ├── nurulnadia_uts/
+    │   ├── course.py            # data arena, rute, bola, kotak
+    │   ├── gen_world.py         # pembangkit dunia Gazebo (arena.sdf)
+    │   ├── arena_markers.py     # penanda arena di RViz
+    │   ├── detect_core.py       # deteksi HSV + bentuk + proyeksi
+    │   ├── detector_node.py     # node deteksi
+    │   ├── planner_core.py      # grid, biaya, A*, pure pursuit
+    │   ├── planner_node.py      # node planner + kendali
+    │   ├── photo_core.py        # inti fitur foto kotak
+    │   ├── box_photographer.py  # node foto kotak
+    │   ├── monitor.py           # monitor sensor di terminal
+    │   ├── route_follower.py    # pengikut rute spline (pembanding)
+    │   └── hsv_probe.py         # alat bantu menyetel rentang HSV
+    ├── launch/sim.launch.py
+    ├── urdf/sedan_bot.urdf      # model robot
+    ├── worlds/arena.sdf         # dunia Gazebo
+    ├── config/detect.yaml       # parameter detektor, planner, foto
+    ├── rviz/castle.rviz         # konfigurasi RViz
+    └── test/                    # tes tanpa ROS
+```
+
+## Parameter Penting
+
+Semua parameter ada di `src/nurulnadia_uts/config/detect.yaml`.
+
+| Parameter | Nilai | Arti |
+|---|---|---|
+| `speed` | 0,5 m/s | kecepatan maju robot |
+| `robot_radius` | 0,5 m | jari-jari inflasi rintangan |
+| `safe_distance` | 1,5 m | jarak aman, biaya naik di dalamnya |
+| `goal_spacing` | 2,0 m | jarak antar tujuan |
+| `photo_period` | 0,5 s | jeda antar foto kotak |
+
+Mengubah arena (ukuran, rute, posisi bola, warna) dilakukan di `course.py`, lalu bangun ulang dunia:
+
 ```bash
-./scripts/view_camera.py
-```
-This requires OpenCV (`python3-opencv`) and CV Bridge.
-
-## Running with Docker
-
-If you don't already have docker installed, you can install it
-using the [docker installation instructions](https://docs.docker.com/engine/install/) for your operating system.
-Be sure to follow the post-install instructions.
-
-### Create and run the container
-
-For Windows there is a handy `run.ps1` script for setting up the display service and running the container:
-```powershell
-cd docker
-.\run.ps1
+python3 src/nurulnadia_uts/nurulnadia_uts/gen_world.py src/nurulnadia_uts/worlds/arena.sdf
+colcon build --packages-select nurulnadia_uts --symlink-install
 ```
 
-Otherwise, run docker compose (you might have to set the display output to see the UI, I only tested on Windows):
-```bash
-cd docker
-docker compose up -d
-```
+## Laporan
 
-### Launch Gazebo and see the robot
-
-Enter the container:
-```powershell
-docker exec -it gz_diff_drive_robot bash
-```
-
-Launch ROS2:
-```bash
-ros2 launch gazebo_cloud_diff_drive_robot robot.launch.py
-```
-
-### Control the robot
-
-Open another terminal and enter the container:
-```powershell
-docker exec -it gz_diff_drive_robot bash
-```
-
-Run the following command:
-```bash
-ros2 run teleop_twist_keyboard teleop_twist_keyboard
-```
-
-## Advanced: Remote Telemetry & VPS Dashboard Integration
-
-This repository has been modified to support seamless remote telemetry and control over the public internet using a VPS (Virtual Private Server) reverse tunnel and a remote Web Dashboard.
-
-### Key Additions
-1. **Camera Sensor Noise**: The `robot.xacro` file has been updated to include Gaussian noise (stddev 0.005). This breaks the "perfect" rendering of the Gazebo simulator, allowing web-based visual framerate trackers to function properly even when the robot is entirely stationary.
-2. **Server-Side FPS Tracking**: A custom `fps_publisher.py` script has been added to measure the true publishing rate of the `/camera/image_raw` topic directly from the ROS2 network.
-3. **VPS Reverse Tunnel Script**: `connect_vps.example.sh` demonstrates how to cleanly start `rosbridge_websocket` (port 9090) and `web_video_server` (port 8080), while opening a reverse SSH tunnel to a public VPS.
-
-### Deploying the VPS Connection
-To connect the robot to your remote dashboard, copy the example script:
-```bash
-cp scripts/connect_vps.example.sh scripts/connect_vps.sh
-chmod +x scripts/connect_vps.sh
-```
-Edit `scripts/connect_vps.sh` and replace `YOUR_VPS_IP` and `YOUR_KEY.pem` with your actual server credentials. Note that `scripts/connect_vps.sh` is safely ignored by `.gitignore` to keep your credentials private.
-
-Run the script to establish the connection:
-```bash
-./scripts/connect_vps.sh
-```
+Laporan praktikum lengkap: [docs/laporan.pdf](docs/laporan.pdf)
