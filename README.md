@@ -1,5 +1,7 @@
 # Project 1: Simulasi Robot dengan Deteksi Kamera dan Path Planning A*
 
+> **Laporan lengkap:** [Buka laporan praktikum (PDF)](laporan.pdf)
+
 Simulasi robot beroda diferensial di **Gazebo Sim** dan **RViz** (ROS 2 Jazzy). Robot berjalan otomatis mengelilingi arena segi-delapan 36 x 24 m, mendeteksi bola dan kotak berwarna lewat kamera, mencari jalur aman dengan algoritma **A\***, lalu memotret kotak biru dan hijau secara otomatis.
 
 **Penulis:** Nurul Nadia (GitHub: [Nurul-23](https://github.com/Nurul-23))
@@ -135,8 +137,8 @@ Setelah robot mendekati kotak, foto kotak biru diperbarui dan foto kotak hijau m
 ```
 PROJECT-1---SIMULASI-GAZEBO-DAN-RVIZ-/
 ├── README.md
+├── laporan.pdf
 ├── docs/
-│   ├── laporan.pdf
 │   └── images/
 └── src/nurulnadia_uts/
     ├── nurulnadia_uts/
@@ -181,4 +183,4 @@ colcon build --packages-select nurulnadia_uts --symlink-install
 
 ## Laporan
 
-Laporan praktikum lengkap: [docs/laporan.pdf](docs/laporan.pdf)
+Laporan praktikum lengkap: [laporan.pdf](laporan.pdf)
